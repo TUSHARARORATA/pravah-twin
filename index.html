@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pravah twin: closed-loop battery flow for swap networks</title>
+<meta name="description" content="A digital twin of a battery-swap cluster: today's rules vs a forecast-plan-act loop, on the same synthetic day. Runs in your browser.">
+<style>
+  :root{--bg:#060c14;--card:#101a26;--line:#2c3e50;--ink:#f0f4f8;--mute:#96a4b2;--green:#2ecc71;--lime:#a3e635;--amber:#fbb03b;--red:#ef6262;--sky:#50b4f0}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  .wrap{max-width:1180px;margin:0 auto;padding:28px 20px 60px}
+  header .kick{color:var(--green);font-weight:700;letter-spacing:.08em;font-size:12px;text-transform:uppercase}
+  h1{margin:4px 0 6px;font-size:30px;line-height:1.2}
+  h2{font-size:18px;margin:0 0 10px}
+  .sub{color:var(--mute);max-width:820px;margin:0}
+  .pill{display:inline-block;border:1px solid var(--line);border-radius:99px;padding:2px 10px;font-size:12px;color:var(--mute);margin:10px 6px 0 0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+  .controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin:22px 0 14px}
+  .controls label{display:block;font-size:12px;color:var(--mute);margin-bottom:4px}
+  .controls output{color:var(--ink);font-weight:600}
+  input[type=range]{width:100%;accent-color:var(--green)}
+  .seedrow{display:flex;gap:8px}
+  input[type=number],select{background:#0b1420;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit;width:100%}
+  button{background:#0b1420;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font:inherit;cursor:pointer}
+  button:hover{border-color:var(--green)}
+  button.primary{background:var(--green);color:#04210f;border-color:var(--green);font-weight:700}
+  .kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-bottom:6px}
+  @media (max-width:1000px){.kpis{grid-template-columns:repeat(3,1fr)}}
+  @media (max-width:560px){.kpis{grid-template-columns:repeat(2,1fr)}}
+  .kpi .p{font-size:22px}
+  .kpi .name{font-size:12px;color:var(--mute)}
+  .kpi .vals{display:flex;align-items:baseline;gap:8px;margin-top:6px;flex-wrap:wrap}
+  .kpi .b{color:var(--mute);text-decoration:line-through;text-decoration-color:#ffffff40}
+  .kpi .p{font-size:24px;font-weight:700}
+  .kpi .d{font-size:12px;font-weight:700;padding:1px 7px;border-radius:99px}
+  .good{background:#2ecc7122;color:var(--green)} .bad{background:#ef626222;color:var(--red)} .neutral{background:#96a4b222;color:var(--mute)}
+  .maps{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .maphead{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+  .maphead .tag{font-size:12px;color:var(--mute)}
+  svg{display:block;width:100%;height:auto}
+  .timebar{display:flex;align-items:center;gap:12px;margin:12px 0 14px}
+  .clock{font-variant-numeric:tabular-nums;font-weight:700;font-size:20px;min-width:64px}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--mute)}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+  .chat{display:grid;grid-template-columns:260px 1fr;gap:14px;align-items:start}
+  .bubble{background:#0b1420;border:1px solid var(--line);border-radius:12px 12px 12px 2px;padding:12px 14px;margin-top:8px}
+  .bubble .who{font-size:11px;color:var(--green);font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+  .bubble.en .who{color:var(--sky)}
+  .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+  .steps .n{color:var(--green);font-weight:800;font-size:13px}
+  .muted{color:var(--mute)} .small{font-size:13px}
+  ul.small{padding-left:18px;margin:6px 0}
+  footer{margin-top:28px;color:var(--mute);font-size:13px}
+  a{color:var(--sky)}
+  @media (max-width:820px){.maps,.grid2,.chat,.steps{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="kick">Hacksmart 2.0 · idea-round prototype</div>
+    <h1>Pravah: closed-loop battery flow for swap networks</h1>
+    <p class="sub">The same synthetic day, run twice in a digital twin. On the left are today's rules: charge whenever a charger is free, with no van moves and no driver guidance. On the right is Pravah, which <b>forecasts</b> demand, <b>plans</b> charging, van moves and driver nudges, then <b>acts</b> on the plan. The twin <b>proves</b> whether the plan works before anything goes live.</p>
+    <span class="pill">14-station synthetic cluster</span><span class="pill">15-minute steps, 24 h</span><span class="pill">Runs fully in your browser</span><span class="pill">Illustrative numbers, not real data</span>
+  </header>
+
+  <section class="controls card" aria-label="Scenario controls">
+    <div><label>Scenario seed (another random day)</label>
+      <div class="seedrow"><input id="seed" type="number" value="42" min="1" max="99999"><button id="dice" title="Random day">New day</button></div></div>
+    <div><label>Demand level <output id="multO"></output></label><input id="mult" type="range" min="0.8" max="1.3" step="0.05" value="1"></div>
+    <div><label>Rebalancing vans <output id="vansO"></output></label><input id="vans" type="range" min="0" max="3" step="1" value="2"></div>
+    <div><label>Drivers who follow a nudge <output id="compO"></output></label><input id="comp" type="range" min="0" max="1" step="0.1" value="0.7"></div>
+  </section>
+
+  <section class="kpis" id="kpis" aria-label="Results"></section>
+  <p class="small muted" style="margin:0 0 14px">Struck-through numbers come from today's rules and bold ones from Pravah. The comparison is against a baseline with no coordination at all, so real-world gains will be smaller. The way to measure them for real is a shadow-mode pilot on one cluster.</p>
+
+  <section class="card">
+    <div class="timebar">
+      <button class="primary" id="play">▶ Play day</button>
+      <span class="clock" id="clock">00:00</span>
+      <input id="time" type="range" min="0" max="95" value="36" style="flex:1" aria-label="Time of day">
+    </div>
+    <div class="maps">
+      <div><div class="maphead"><h2>Today's rules</h2><span class="tag" id="tagB"></span></div><svg id="mapB" viewBox="0 0 560 360" role="img" aria-label="Map, today's rules"></svg></div>
+      <div><div class="maphead"><h2>Pravah</h2><span class="tag" id="tagP"></span></div><svg id="mapP" viewBox="0 0 560 360" role="img" aria-label="Map, Pravah"></svg></div>
+    </div>
+    <div class="legend" style="margin-top:8px">
+      <span><i style="background:var(--green)"></i>plenty of charged packs</span><span><i style="background:var(--amber)"></i>running low</span><span><i style="background:var(--red)"></i>empty (drivers wait or leave)</span>
+      <span><i style="background:transparent;border:2px solid var(--ink)"></i>queue (ring)</span><span style="color:var(--sky)">- - van moving charged packs</span><span style="color:var(--lime)">→ driver nudged to a station with stock</span>
+    </div>
+  </section>
+
+  <section class="grid2">
+    <div class="card"><h2>Lost swaps by hour</h2><p class="small muted" style="margin:0 0 6px">A driver who waits more than 30 minutes leaves. That swap is lost.</p><svg id="chartLost" viewBox="0 0 540 220"></svg></div>
+    <div class="card"><h2>Charging load (kW) and the peak tariff</h2><p class="small muted" style="margin:0 0 6px">Pravah delays charging in the 18:00 to 22:00 peak when the stock is enough to cover forecast demand.</p><svg id="chartLoad" viewBox="0 0 540 220"></svg></div>
+  </section>
+
+  <section class="card" style="margin-top:12px">
+    <h2>Ask the copilot (grounded in the plan)</h2>
+    <div class="chat">
+      <div>
+        <label class="small muted" for="stSel">Driver is near</label>
+        <select id="stSel"></select>
+        <p class="small muted">The copilot reads stock, queue and van ETAs from the twin at the time on the slider. It only writes the sentence. Code supplies every number, so it cannot make one up.</p>
+      </div>
+      <div id="chatOut"></div>
+    </div>
+  </section>
+
+  <section style="margin-top:12px">
+    <div class="steps">
+      <div class="card"><div class="n">1 · FORECAST</div><p class="small">The expected demand per station for every 15-minute slot. In this demo, the forecast knows the usual daily pattern but not today's local surprise (±18% per station).</p></div>
+      <div class="card"><div class="n">2 · PLAN</div><p class="small">An hourly look-ahead of 2 hours finds stations about to run short. It sends a van with charged packs from the nearest station that has extra. In the peak tariff, it charges only what the forecast needs.</p></div>
+      <div class="card"><div class="n">3 · ACT</div><p class="small">A driver heading to an empty station gets a nudge to the nearest station with stock within 3 km. The slider sets how many drivers follow it. Ops approve van moves in one click.</p></div>
+      <div class="card"><div class="n">4 · PROVE</div><p class="small">Both policies replay the same demand, so every difference comes from the policy and not from luck. In production, the same twin gates every planner change before it goes live.</p></div>
+    </div>
+  </section>
+
+  <section class="card" style="margin-top:12px">
+    <h2>Assumptions (all illustrative)</h2>
+    <ul class="small muted">
+      <li>14 fictional stations on a 11 × 6 km grid with 50 to 150 swaps a day each. Commuter-heavy stations peak in the morning and market-heavy ones in the evening.</li>
+      <li>A pack takes 2.5 h to charge and holds about 2 kWh. The tariff is Rs 10/kWh at peak (18:00 to 22:00), Rs 8 normal and Rs 6 at night.</li>
+      <li>A driver waits up to 30 minutes, then leaves. A van carries 10 packs at 18 km/h, with road distance 1.3 × the straight line.</li>
+      <li>The full design uses LightGBM quantile forecasts, OR-Tools charging and van-routing solvers, a SimPy twin, and a WhatsApp/voice copilot. This page is a simplified, rule-based version so it fits in one file.</li>
+    </ul>
+  </section>
+
+  <footer>Built by Tushar Arora for the Hacksmart 2.0 idea round. Source: <a href="https://github.com/TUSHARARORATA/pravah-twin">github.com/TUSHARARORATA/pravah-twin</a>. All data is synthetic.</footer>
+</div>
+
+<script src="sim.js"></script>
+<script>
+"use strict";
+const P = window.PravahSim, ST = P.STATIONS;
+const $ = (id) => document.getElementById(id);
+const NS = "http://www.w3.org/2000/svg";
+let R = null, playing = null;
+
+const X = (x) => 30 + x * 46, Y = (y) => 330 - y * 46;
+const hhmm = (t) => String(Math.floor(t / 4)).padStart(2, "0") + ":" + String((t % 4) * 15).padStart(2, "0");
+const el = (tag, attrs, parent, text) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; if (parent) parent.appendChild(e); return e; };
+const colorFor = (c, packs) => c === 0 ? "var(--red)" : c / packs < 0.2 ? "var(--amber)" : "var(--green)";
+
+function compute() {
+  $("multO").textContent = (+$("mult").value).toFixed(2) + "×";
+  $("vansO").textContent = $("vans").value;
+  $("compO").textContent = Math.round(+$("comp").value * 100) + "%";
+  R = P.simulate({ seed: +$("seed").value || 1, mult: +$("mult").value, vans: +$("vans").value, compliance: +$("comp").value });
+  kpis(); charts(); frame();
+}
+
+function kpis() {
+  const b = R.baseline.k, p = R.pravah.k;
+  const rows = [
+    ["Swaps lost", b.lost, p.lost, (v) => v.toFixed(0), true, `${b.lostPct.toFixed(1)}% → ${p.lostPct.toFixed(1)}% of demand`],
+    ["Swaps served", b.served, p.served, (v) => v.toFixed(0), false, "same demand, both runs"],
+    ["Avg wait per swap", b.avgWait, p.avgWait, (v) => v.toFixed(1) + " min", true, "queue time before a swap"],
+    ["Peak-tariff energy", b.peakKwh, p.peakKwh, (v) => v.toFixed(0) + " kWh", true, "charged 18:00 to 22:00"],
+    ["Energy cost per swap", b.cost / Math.max(1, b.served), p.cost / Math.max(1, p.served), (v) => "Rs " + v.toFixed(2), true, "time-of-day tariff"],
+    ["Van km · nudges", b.vanKm, p.vanKm, (v) => v.toFixed(0) + " km", null, `${p.nudged} drivers nudged, ${p.detourKm.toFixed(0)} km detour`],
+  ];
+  $("kpis").innerHTML = rows.map(([n, bv, pv, fmt, lowerBetter, note]) => {
+    let cls = "neutral", txt = "cost of the plan";
+    if (lowerBetter !== null) {
+      const d = bv ? ((pv - bv) / bv) * 100 : 0;
+      const better = lowerBetter ? pv < bv : pv > bv;
+      cls = Math.abs(d) < 0.5 ? "neutral" : better ? "good" : "bad";
+      txt = (d > 0 ? "+" : "") + d.toFixed(0) + "%";
+    }
+    return `<div class="card kpi"><div class="name">${n}</div><div class="vals"><span class="b">${fmt(bv)}</span><span class="p">${fmt(pv)}</span><span class="d ${cls}">${txt}</span></div><div class="small muted" style="margin-top:4px">${note}</div></div>`;
+  }).join("");
+}
+
+function drawMap(svg, run, t, isP) {
+  svg.innerHTML = "";
+  for (let gx = 0; gx <= 11; gx++) el("line", { x1: X(gx), y1: Y(0), x2: X(gx), y2: Y(6.5), stroke: "#ffffff08" }, svg);
+  for (let gy = 0; gy <= 6; gy++) el("line", { x1: X(0), y1: Y(gy), x2: X(11.2), y2: Y(gy), stroke: "#ffffff08" }, svg);
+  if (isP) {
+    run.trace.vans.filter((v) => v.depart <= t && v.arrive >= t).forEach((v) => {
+      const a = ST[v.from], b = ST[v.to], f = (t - v.depart) / Math.max(1, v.arrive - v.depart);
+      el("line", { x1: X(a.x), y1: Y(a.y), x2: X(b.x), y2: Y(b.y), stroke: "var(--sky)", "stroke-width": 2, "stroke-dasharray": "6 5" }, svg);
+      const vx = X(a.x + (b.x - a.x) * f), vy = Y(a.y + (b.y - a.y) * f);
+      el("rect", { x: vx - 13, y: vy - 9, width: 26, height: 18, rx: 4, fill: "var(--sky)" }, svg);
+      el("text", { x: vx, y: vy + 4, "text-anchor": "middle", "font-size": 11, "font-weight": 700, fill: "#04121f" }, svg, "+" + v.qty);
+    });
+    const seen = new Set();
+    run.trace.nudges.filter((n) => n.t === t).forEach((n) => {
+      const key = n.from + "-" + n.to; if (seen.has(key)) return; seen.add(key);
+      const a = ST[n.from], b = ST[n.to];
+      el("line", { x1: X(a.x), y1: Y(a.y), x2: X(b.x), y2: Y(b.y), stroke: "var(--lime)", "stroke-width": 1.5, "marker-end": "url(#arr)" }, svg);
+    });
+    const defs = el("defs", {}, svg), m = el("marker", { id: "arr", viewBox: "0 0 10 10", refX: 16, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto" }, defs);
+    el("path", { d: "M0,0 L10,5 L0,10 z", fill: "var(--lime)" }, m);
+  }
+  let empty = 0, queued = 0;
+  ST.forEach((s, i) => {
+    const c = run.trace.charged[t][i], q = run.trace.queue[t][i];
+    if (c === 0) empty++; queued += q;
+    const r = 9 + Math.sqrt(s.daily) * 0.9;
+    const g = el("g", {}, svg);
+    el("title", {}, g, `${s.name}\n${c} charged / ${s.packs} packs · ${q} waiting\n${s.chargers} chargers · ~${s.daily} swaps/day`);
+    if (q > 0) el("circle", { cx: X(s.x), cy: Y(s.y), r: r + 4 + Math.min(8, q), fill: "none", stroke: "var(--ink)", "stroke-width": 1.5, opacity: 0.75 }, g);
+    el("circle", { cx: X(s.x), cy: Y(s.y), r, fill: colorFor(c, s.packs), opacity: 0.9 }, g);
+    el("text", { x: X(s.x), y: Y(s.y) + 4, "text-anchor": "middle", "font-size": 12, "font-weight": 700, fill: "#04121f" }, g, c);
+    el("text", { x: X(s.x), y: Y(s.y) + r + 13, "text-anchor": "middle", "font-size": 10, fill: "var(--mute)" }, g, s.name);
+  });
+  return `${empty} empty · ${queued} waiting`;
+}
+
+function frame() {
+  const t = +$("time").value;
+  $("clock").textContent = hhmm(t);
+  $("tagB").textContent = drawMap($("mapB"), R.baseline, t, false);
+  $("tagP").textContent = drawMap($("mapP"), R.pravah, t, true);
+  copilot();
+}
+
+function axes(svg, maxY, unit) {
+  const L = 40, B = 190, W = 470, H = 170;
+  for (let i = 0; i <= 4; i++) {
+    const y = B - (H * i) / 4;
+    el("line", { x1: L, y1: y, x2: L + W, y2: y, stroke: "#ffffff10" }, svg);
+    el("text", { x: L - 6, y: y + 4, "text-anchor": "end", "font-size": 10, fill: "var(--mute)" }, svg, Math.round((maxY * i) / 4) + (i === 4 ? unit : ""));
+  }
+  for (let h = 0; h <= 24; h += 3) el("text", { x: L + (W * h) / 24, y: B + 16, "text-anchor": "middle", "font-size": 10, fill: "var(--mute)" }, svg, String(h).padStart(2, "0") + ":00");
+  return { L, B, W, H };
+}
+
+function charts() {
+  const cl = $("chartLost"); cl.innerHTML = "";
+  const lb = R.baseline.trace.lostByHour, lp = R.pravah.trace.lostByHour;
+  const m1 = Math.max(4, ...lb, ...lp) * 1.1, A = axes(cl, m1, "");
+  const bw = A.W / 24;
+  for (let h = 0; h < 24; h++) {
+    const hb = (A.H * lb[h]) / m1, hp = (A.H * lp[h]) / m1;
+    el("rect", { x: A.L + h * bw + 2, y: A.B - hb, width: bw / 2 - 2, height: hb, fill: "var(--red)", opacity: .8 }, cl).appendChild(el("title", {}, null, `${h}:00 today's rules: ${lb[h]} lost`));
+    el("rect", { x: A.L + h * bw + bw / 2, y: A.B - hp, width: bw / 2 - 2, height: hp, fill: "var(--green)" }, cl).appendChild(el("title", {}, null, `${h}:00 Pravah: ${lp[h]} lost`));
+  }
+  legend(cl, [["var(--red)", "Today's rules"], ["var(--green)", "Pravah"]]);
+
+  const cd = $("chartLoad"); cd.innerHTML = "";
+  const kb = R.baseline.trace.loadKw, kp = R.pravah.trace.loadKw;
+  const m2 = Math.max(...kb, ...kp) * 1.1, B2 = axes(cd, m2, " kW");
+  el("rect", { x: B2.L + (B2.W * 18) / 24, y: B2.B - B2.H, width: (B2.W * 4) / 24, height: B2.H, fill: "var(--amber)", opacity: .12 }, cd);
+  el("text", { x: B2.L + (B2.W * 20) / 24, y: B2.B - B2.H + 12, "text-anchor": "middle", "font-size": 10, fill: "var(--amber)" }, cd, "peak tariff");
+  const path = (arr, col, dash) => el("polyline", { points: arr.map((v, t) => `${B2.L + (B2.W * (t + .5)) / 96},${B2.B - (B2.H * v) / m2}`).join(" "), fill: "none", stroke: col, "stroke-width": 2, "stroke-dasharray": dash || "" }, cd);
+  path(kb, "var(--red)", "5 4"); path(kp, "var(--green)");
+  legend(cd, [["var(--red)", "Today's rules"], ["var(--green)", "Pravah"]]);
+}
+function legend(svg, items) {
+  items.forEach(([c, n], i) => { el("rect", { x: 300 + i * 100, y: 2, width: 10, height: 10, fill: c }, svg); el("text", { x: 314 + i * 100, y: 11, "font-size": 11, fill: "var(--mute)" }, svg, n); });
+}
+
+function copilot() {
+  const t = +$("time").value, i = +$("stSel").value, run = R.pravah, s = ST[i];
+  const c = run.trace.charged[t][i], q = run.trace.queue[t][i];
+  const waitMin = c > q ? 2 : Math.min(30, (q - c + 1) * 6);
+  const alts = ST.map((o, j) => ({ j, d: P.dist(s, o) * 1.3, c: run.trace.charged[t][j], q: run.trace.queue[t][j] }))
+    .filter((o) => o.j !== i && o.c - o.q > 2).sort((a, b) => a.d - b.d);
+  const alt = alts[0];
+  const van = run.trace.vans.find((v) => v.to === i && v.depart <= t && v.arrive > t);
+  const vanMin = van ? (van.arrive - t) * 15 : null;
+  let hi, en;
+  if (c > q + 2) {
+    hi = `${s.name} pe abhi <b>${c} charged battery</b> hain, wait lagbhag ${waitMin} min. Seedha aa jaiye.`;
+    en = `${s.name} has <b>${c} charged packs</b> now, about a ${waitMin}-minute wait. Come straight in.`;
+  } else {
+    const parts = [];
+    if (alt) parts.push([`${ST[alt.j].name} (${alt.d.toFixed(1)} km) pe <b>${alt.c} charged</b> hain, wait nahi`, `${ST[alt.j].name} (${alt.d.toFixed(1)} km) has <b>${alt.c} charged</b>, no wait`]);
+    if (van) parts.push([`van ${van.qty} battery le kar ~${vanMin} min mein pahunch rahi hai`, `a van with ${van.qty} packs arrives in ~${vanMin} min`]);
+    hi = `${s.name} pe abhi sirf <b>${c} charged</b> aur ${q} log line mein hain.` + (parts.length ? " " + parts.map((p) => p[0]).join("; ") + "." : " Thoda ruk jaiye, charging chal rahi hai.");
+    en = `${s.name} has only <b>${c} charged</b> and ${q} drivers queued.` + (parts.length ? " " + parts.map((p) => p[1]).join("; ") + "." : " Charging is in progress, please hold.");
+  }
+  $("chatOut").innerHTML = `<div class="small muted">${hhmm(t)} · driver: "Bhaiya, ${s.name} pe battery milegi?"</div>
+    <div class="bubble"><div class="who">Pravah copilot · Hinglish</div>${hi}</div>
+    <div class="bubble en"><div class="who">Same answer · English</div>${en}</div>
+    <div class="small muted" style="margin-top:8px">Tool data used: stock=${c}, queue=${q}${alt ? `, nearest_with_stock=${ST[alt.j].name}` : ""}${van ? `, inbound_van=${van.qty}@${hhmm(van.arrive)}` : ""}</div>`;
+}
+
+ST.forEach((s, i) => { const o = document.createElement("option"); o.value = i; o.textContent = s.name; $("stSel").appendChild(o); });
+["seed", "mult", "vans", "comp"].forEach((id) => $(id).addEventListener("input", compute));
+$("dice").onclick = () => { $("seed").value = 1 + Math.floor(Math.random() * 99999); compute(); };
+$("time").addEventListener("input", frame);
+$("stSel").addEventListener("change", copilot);
+$("play").onclick = () => {
+  if (playing) { clearInterval(playing); playing = null; $("play").textContent = "▶ Play day"; return; }
+  $("play").textContent = "❚❚ Pause";
+  if (+$("time").value >= 95) $("time").value = 0;
+  playing = setInterval(() => { const v = +$("time").value + 1; if (v > 95) { $("play").click(); return; } $("time").value = v; frame(); }, 220);
+};
+compute();
+</script>
+</body>
+</html>
